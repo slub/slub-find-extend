@@ -264,6 +264,11 @@ class AdvancedQuery
      */
     public function build(&$query, $arguments)
     {
+        // Check if this slot has been disabled via TypoScript.
+        if (isset($this->settings["slots"]["AdvancedQuery"]["disable"]) && $this->settings["slots"]["AdvancedQuery"]["disable"]) {
+            return;
+        }
+
         $this->query = $query;
         $queryParameter = trim(is_array($arguments['q']['default']) ? $arguments['q']['default'][0] : $arguments['q']['default']);
         $originalQueryParameter = $queryParameter;
