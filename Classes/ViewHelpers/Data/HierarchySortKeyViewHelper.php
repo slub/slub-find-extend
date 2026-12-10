@@ -14,7 +14,7 @@ class HierarchySortKeyViewHelper extends AbstractViewHelper
     public function initializeArguments()
     {
         parent::initializeArguments();
-        $this->registerArgument('document', 'array', 'Solr document data.', true);
+        $this->registerArgument('document', 'mixed', 'Solr document data.', true);
         $this->registerArgument('documents', 'array', 'Solr documents to sort.', true);
         $this->registerArgument('fallbackField', 'string', 'Fallback sort field if no hierarchy sort value exists.', false, 'publishDateSort');
     }
@@ -31,13 +31,13 @@ class HierarchySortKeyViewHelper extends AbstractViewHelper
         $documents = $arguments['documents'] ?? [];
         $fallbackField = trim((string)($arguments['fallbackField'] ?? 'publishDateSort'));
 
-        if (!is_array($document) || !is_array($documents) || $documents === []) {
+        if ((!is_array($document) && !is_object($document)) || !is_array($documents) || $documents === []) {
             return ['documents' => $sortedDocuments];
         }
 
         $resolvedRows = [];
         $useHierarchySort = true;
-        $currentId = static::normalizeScalar($document['id'] ?? '');
+        $currentId = static::resolveFieldValue($document, 'id');
 
         foreach ($documents as $originalIndex => $solrDocument) {
             $hierarchySortValue = static::resolveHierarchySortValue($solrDocument, $currentId);
@@ -282,14 +282,5 @@ class HierarchySortKeyViewHelper extends AbstractViewHelper
         return array_values(array_map(function ($entry) {
             return trim((string)$entry);
         }, $value));
-    }
-
-    private static function normalizeScalar($value): string
-    {
-        if (is_array($value)) {
-            $value = reset($value);
-        }
-
-        return trim((string)$value);
     }
 }
