@@ -32,7 +32,7 @@ class HierarchySortKeyViewHelper extends AbstractViewHelper
         $fallbackField = trim((string)($arguments['fallbackField'] ?? 'publishDateSort'));
 
         if ((!is_array($document) && !is_object($document)) || !is_array($documents) || $documents === []) {
-            return ['documents' => $sortedDocuments];
+            return ['documents' => []];
         }
 
         $resolvedRows = [];
