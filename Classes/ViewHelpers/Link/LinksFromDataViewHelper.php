@@ -1102,16 +1102,19 @@ class LinksFromDataViewHelper extends AbstractViewHelper
         if (null === static::$rediService) {
             $objectManager = GeneralUtility::makeInstance(ObjectManager::class);
 
-            // Host und Cache-Einstellung aus Settings laden
-            $rediHost = $settings['rediHost'] ?? null;
+            // REDI options from TypoScript settings
+            $rediHost = $settings['rediHost'] ?? 'http://www-s.redi-bw.de/links/';
             $linksUseCache = $settings['linksUseCache'] ?? true;
+            $bonusEnabled = (int)($settings['rediHostBonusEnabled'] ?? 0) === 1;
+            $loggedInParameterEnabled = (int)($settings['rediHostLoggedInEnabled'] ?? 0) === 1;
 
-            // Service mit beiden Parametern erstellen
-            if ($rediHost !== null) {
-                static::$rediService = $objectManager->get(RediService::class, $rediHost, $linksUseCache);
-            } else {
-                static::$rediService = $objectManager->get(RediService::class, 'http://www-s.redi-bw.de/links/', $linksUseCache);
-            }
+            static::$rediService = $objectManager->get(
+                RediService::class,
+                $rediHost,
+                $linksUseCache,
+                $bonusEnabled,
+                $loggedInParameterEnabled
+            );
         }
 
         return static::$rediService;

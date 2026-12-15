@@ -2,6 +2,7 @@
 
 namespace Slub\SlubFindExtend\Services;
 
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 
@@ -22,14 +23,32 @@ class RediService
     protected $linksUseCache;
 
     /**
+     * @var bool
+     */
+    protected $bonusEnabled;
+
+    /**
+     * @var bool
+     */
+    protected $loggedInParameterEnabled;
+
+    /**
      * RediService constructor.
      * @param string $rediHost
      * @param bool $linksUseCache
+     * @param bool $bonusEnabled
+     * @param bool $loggedInParameterEnabled
      */
-    public function __construct(string $rediHost = 'http://www-s.redi-bw.de/links/', bool $linksUseCache = true)
-    {
+    public function __construct(
+        string $rediHost = 'http://www.redi-bw.de/links/',
+        bool $linksUseCache = true,
+        bool $bonusEnabled = false,
+        bool $loggedInParameterEnabled = false
+    ) {
         $this->rediHost = $rediHost;
         $this->linksUseCache = $linksUseCache;
+        $this->bonusEnabled = $bonusEnabled;
+        $this->loggedInParameterEnabled = $loggedInParameterEnabled;
     }
 
     /**
@@ -58,7 +77,7 @@ class RediService
     {
         if (!$this->linksUseCache) {
             // Cache deaktiviert, direkt Daten abrufen
-            return $this->getElectronicHoldingFromData($document, $enriched);
+            return $this->getElectronicHoldingFromData($document, $enriched, $this->getRequestParameters());
         }
 
         $cache = GeneralUtility::makeInstance('TYPO3\\CMS\\Core\\Cache\\CacheManager')->getCache('resolv_link_electronic');
@@ -66,7 +85,7 @@ class RediService
         $entry = $cache->get($cacheIdentifier);
         if (!$entry) {
             // Try to resolve article against redi
-            $entry = $this->getElectronicHoldingFromData($document, $enriched);
+            $entry = $this->getElectronicHoldingFromData($document, $enriched, $this->getRequestParameters());
             $cache->set($cacheIdentifier, $entry);
         }
 
@@ -77,7 +96,7 @@ class RediService
      * Tries to resolve Article against holdings
      *
      */
-    private function getElectronicHoldingFromData($document, $enriched)
+    private function getElectronicHoldingFromData($document, $enriched, array $requestParameters = [])
     {
         $status = [];
 
@@ -115,6 +134,10 @@ class RediService
             '&language='.urlencode($language).
             '&id='.urlencode($doi).
             '&title='.urlencode($jtitle);
+
+        if ($requestParameters !== []) {
+            $url .= '&' . http_build_query($requestParameters);
+        }
 
         $doc = new \DOMDocument();
 
@@ -192,6 +215,24 @@ class RediService
         $status['doilink'] = $doilink;
 
         return $status;
+    }
+
+    private function getRequestParameters(): array
+    {
+        $parameters = [];
+        if ($this->bonusEnabled && strtoupper(trim((string)($_SERVER['HTTP_X_GEO_COUNTRY'] ?? ''))) === 'DE') {
+            $parameters['bonus'] = 1;
+        }
+
+        if ($this->loggedInParameterEnabled) {
+            $isFrontendUserLoggedIn = (bool)GeneralUtility::makeInstance(Context::class)
+                ->getPropertyFromAspect('frontend.user', 'isLoggedIn');
+            if ($isFrontendUserLoggedIn) {
+                $parameters['loggedin'] = 1;
+            }
+        }
+
+        return $parameters;
     }
 
     private function getData($url)
